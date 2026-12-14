@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Jagoan CV - Porto Segera Hadir</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:#f4f2ff;color:#1a00ab;transition:background .5s,color .5s;font-family:Arial,Helvetica,sans-serif;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+header,footer{position:fixed;left:0;right:0;padding:0 16px;pointer-events:none;z-index:1}
+header{top:7%}
+footer{bottom:6%}
+h1{font-size:clamp(24px,7vw,40px);animation:denyut 2s ease-in-out infinite}
+p{margin-top:8px;opacity:.85;line-height:1.5}
+@keyframes denyut{50%{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){h1{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="k" aria-label="Huruf C dan V yang bisa dimainkan"></canvas>
+<header><h1>Porto lagi diproses...</h1><p id="status">Memuat 0%</p></header>
+<footer><p>Coba tangkap hurufnya &bull; Goyang HP atau ketuk 2x untuk ganti warna</p></footer>
+<script>
+const k=document.getElementById('k'),x=k.getContext('2d'),status=document.getElementById('status');
+// tema terang: [latar, warna utama, bayangan]
+const TEMA=[['#f4f2ff','#1a00ab','#a99cf0'],['#fff6cc','#1a00ab','#ffb830'],['#ffe3ef','#2b14c4','#ff8fbd'],['#dcfff1','#1a00ab','#4fd9a8'],['#dff3ff','#1a00ab','#5cc4ff']];
+const acak=(a,b)=>a+Math.random()*(b-a);
+let W,H,S,kertas=[],tema=0,px=-999,py=-999,sentuh=false,mulai=performance.now(),siap=false;
+
+const huruf=[
+ {p:new Path2D("M300 345H455Q485 345 497 368L518 398Q525 408 525 425V470Q525 505 490 505H378V588H450Q480 588 492 607L518 650Q525 662 525 680V715Q525 747 490 747H335C250 747 185 682 185 595V460C185 395 235 345 300 345Z"),cx:355,cy:546,teks:true},
+ {p:new Path2D("M545 345H655Q680 345 690 366L725 440L757 368Q768 345 795 345H850Q872 345 884 366L903 397Q914 413 906 432L800 720Q790 747 760 747H682Q650 747 637 718L625 690L516 385Q505 345 545 345Z"),cx:715,cy:546}
+].map((h,i)=>Object.assign(h,{x:0,y:0,vx:0,vy:0,a:0,va:0,sx:i?1:-1}));
+
+function ukur(){
+  const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;
+  k.width=W*d;k.height=H*d;x.setTransform(d,0,0,d,0,0);
+  S=Math.min(W/820,H/900);
+  huruf.forEach(h=>{h.rx=W/2+(h.cx-555)*S;h.ry=H/2;});
+  kertas=Array.from({length:Math.min(18,Math.max(10,W*H/40000|0))},()=>({x:acak(0,W),y:acak(0,H),s:acak(.6,1.3),v:acak(.5,1.4),f:acak(0,6)}));
+}
+addEventListener('resize',ukur);ukur();
+huruf.forEach(h=>{h.x=h.rx+h.sx*W;h.y=h.ry;h.a=h.sx*3;});
+
+function gantiTema(){
+  tema=(tema+1)%TEMA.length;
+  document.body.style.background=TEMA[tema][0];document.body.style.color=TEMA[tema][1];
+  huruf.forEach(h=>{h.vx+=acak(-18,18);h.vy+=acak(-18,18);h.va+=acak(-.2,.2);});
+}
+
+// huruf kabur dari jari
+let ketuk=0;
+const lacak=e=>{px=e.clientX;py=e.clientY;};
+k.addEventListener('pointerdown',e=>{
+  sentuh=true;lacak(e);
+  if(Date.now()-ketuk<300){gantiTema();ketuk=0;}else ketuk=Date.now();
+});
+k.addEventListener('pointermove',lacak);
+const lepas=e=>{sentuh=false;if(e.pointerType!=='mouse')px=py=-999;};
+k.addEventListener('pointerup',lepas);k.addEventListener('pointercancel',lepas);
+k.addEventListener('pointerleave',()=>px=py=-999);
+
+// goyang HP (iPhone minta izin lewat sentuhan pertama)
+let akhir=0;
+addEventListener('devicemotion',e=>{
+  const g=e.accelerationIncludingGravity;if(!g)return;
+  if(Math.hypot(g.x,g.y,g.z)>18&&Date.now()-akhir>700){akhir=Date.now();gantiTema();}
+});
+addEventListener('click',()=>{
+  if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().catch(()=>{});
+},{once:true});
+
+// kertas CV beterbangan
+function lembar(p,t){
+  x.save();x.translate(p.x+Math.sin(t/900+p.f)*24,p.y);x.rotate(Math.sin(t/700+p.f)*.4);
+  x.scale(p.s*(.75+.25*Math.cos(t/500+p.f)),p.s);
+  x.shadowColor='rgba(26,0,171,.18)';x.shadowBlur=10;x.shadowOffsetY=5;
+  x.fillStyle='#fff';x.fillRect(-24,-32,48,64);x.shadowColor='transparent';
+  x.fillStyle=TEMA[tema][1];x.font='900 12px Arial';x.textAlign='left';x.fillText('CV',-18,-17);
+  x.fillStyle=TEMA[tema][2];x.fillRect(5,-27,13,13);
+  [36,28,34,22,30].forEach((l,i)=>x.fillRect(-18,-6+i*7,l,3));
+  x.restore();
+}
+
+function gambar(h){
+  x.save();x.translate(h.x,h.y);x.rotate(h.a);x.scale(S,S);x.translate(-h.cx,-h.cy);
+  x.save();x.translate(35,35);x.fillStyle=TEMA[tema][2];x.fill(h.p);x.restore();
+  x.fillStyle=TEMA[tema][1];x.fill(h.p);
+  if(h.teks){x.fillStyle='#fff';x.textAlign='left';x.font='900 46px Arial';x.fillText('JAGOAN',228,458,230);
+    x.font='900 23px Arial';['CV RAPI,','HRD','HAPPY'].forEach((t,i)=>x.fillText(t,240,522+i*24));}
+  x.restore();
+}
+
+function putar(t){
+  x.clearRect(0,0,W,H);
+  kertas.forEach(p=>{p.y-=p.v;if(p.y<-60){p.y=H+60;p.x=acak(0,W);}lembar(p,t);});
+  huruf.forEach((h,i)=>{
+    h.vx+=(h.rx-h.x)*.012;h.vy+=(h.ry+Math.sin(t/600+i*3)*14-h.y)*.012;
+    const dx=h.x-px,dy=h.y-py,j=Math.hypot(dx,dy)||1,R=260*S;
+    if(siap&&j<R){const f=(1-j/R)*(sentuh?5:3.5);h.vx+=dx/j*f;h.vy+=dy/j*f;h.va+=dx/j*f*.006;}
+    h.vx*=.92;h.vy*=.92;h.x+=h.vx;h.y+=h.vy;
+    const m=90*S;
+    if(siap&&(h.x<m||h.x>W-m)){h.x=Math.max(m,Math.min(W-m,h.x));h.vx*=-.8;}
+    if(siap&&(h.y<m||h.y>H-m)){h.y=Math.max(m,Math.min(H-m,h.y));h.vy*=-.8;}
+    h.va+=-h.a*.02;h.va*=.92;h.a+=h.va;
+    gambar(h);
+  });
+  if(!siap){
+    const n=Math.min((t-mulai)/18|0,100);status.textContent='Memuat '+Math.max(n,0)+'%';
+    if(n>=100){siap=true;status.textContent='Sambil nunggu, main dulu yuk!';}
+  }
+  requestAnimationFrame(putar);
+}
+requestAnimationFrame(putar);
+</script>
+</body>
+</html>
